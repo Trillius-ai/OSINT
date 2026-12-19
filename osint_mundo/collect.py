@@ -16,8 +16,9 @@ from .fetch import fetch, fetch_json, friendly_error
 from .forecast import update_forecasts
 from .gdelt import GdeltDoc
 from .history import FORMULA_VERSION, append_history, build_entry
+from .intelligence import invalidate_intelligence
 from .military import hot_baseline, military_points, stats_from_display
-from .news import RSS_FEEDS, categorize, merge_news, parse_rss, safe_url
+from .news import RSS_FEEDS, categorize, merge_news, parse_rss, prune_cached_news, safe_url
 from .quality import apply_quality
 from .signals import update_signals
 from .state import lock, state
@@ -51,7 +52,7 @@ def collect():
     # ~48/dia, o que mantinha o IP assinalado com 429). Enquanto
     # limitado, RSS é a fonte primária e o stale GDELT só preenche.
     gdelt = GdeltDoc(state.setdefault("gdelt_doc", {}))
-    stale = state.get("news") or []
+    stale = prune_cached_news(state.get("news") or [], state.get("news_fetched"))
     stale_age = time.time() - (state.get("news_fetched") or 0)
     gdelt_used = False
     if not gdelt.blocked() and stale_age > 2 * 3600:
@@ -60,14 +61,14 @@ def collect():
         d = gdelt.get("https://api.gdeltproject.org/api/v2/doc/doc?query=" + urllib.request.quote(q)
                       + "&mode=ArtList&maxrecords=60&format=json&timespan=24h&sort=DateDesc")
         if d:
-            seen = set()
-            for a in d.get("articles", []):
+            reports = []
+            for a in d.get("articles", [])[:60]:
                 t = (a.get("title") or "").strip()
-                if t and safe_url(a.get("url")) and t.lower() not in seen:
-                    seen.add(t.lower())
-                    news.append({"title": t, "url": a.get("url"), "domain": a.get("domain"),
+                if t and safe_url(a.get("url")):
+                    reports.append({"title": t, "url": a.get("url"), "domain": a.get("domain"),
                                  "country": a.get("sourcecountry") or "", "cat": categorize(t),
-                                 "published": a.get("seendate")})
+                                 "published": None, "observed": a.get("seendate"), "collector": "gdelt"})
+            news = merge_news(reports, [])
             if news:
                 state["news_fetched"] = time.time()
                 state["news_source"] = "gdelt"
@@ -86,8 +87,10 @@ def collect():
             # com manchetes frescas (19-12-2026).
             state["news_fetched"] = time.time()
     if not news and stale and stale_age < 24 * 3600:
-        news = stale
+        news = [dict(n) for n in stale]
         state["news_source"] = "cache"
+    if not news:
+        state["news_source"] = "unavailable"
     news = score_news(news[:60])
     try:
         xml = fetch("https://www.gdacs.org/xml/rss.xml", timeout=25)
@@ -341,8 +344,9 @@ def collect():
     with lock:
         for key, val in [("quakes", quakes), ("news", news), ("markets", markets),
                          ("cyber", cyber), ("alerts", alerts), ("events", events)]:
-            if val or key in fetched_ok:
+            if val or key in fetched_ok or key == "news":
                 state[key] = val
+        invalidate_intelligence(state, news)
         state["quality"] = quality
         state["tension"] = {"index": index, "level": level, "v": FORMULA_VERSION,
                             "parts": {k: round(v, 1) for k, v in parts.items()},

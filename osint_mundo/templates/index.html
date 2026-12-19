@@ -515,7 +515,7 @@ const TRMAP={
  'Espaço':'Space','Bens essenciais':'Essentials','Ar e mar':'Air and sea',
  'Todas':'All','Conflito':'Conflict','Política':'Politics','Desastre':'Disaster',
  'Economia':'Economy','Humanitário':'Humanitarian','Geral':'General',
- 'corroborada':'corroborated','fonte conhecida':'known source','fonte única':'single source',
+ 'corroborada':'corroborated','fonte conhecida':'known source','fonte única':'single source','fonte não catalogada':'uncatalogued source',
  'Petróleo WTI':'WTI oil','Ouro':'Gold','Gás natural':'Natural gas','Trigo':'Wheat',
  'confirmado':'confirmed','confirmada':'confirmed','não confirmado':'unconfirmed',
  'alta':'high','média':'medium','baixa':'low','crítico':'critical','crítica':'critical',
@@ -1106,7 +1106,11 @@ function renderNews(skipTr){
  document.getElementById('lang').value=LANG;
  const q=(document.getElementById('q').value||'').toLowerCase();
  const list=DATA.news.filter(n=>(CAT==='Todas'||n.cat===CAT)&&(!COUNTRY||n.country===COUNTRY)&&(!q||n.title.toLowerCase().includes(q))).slice(0,40);
- document.getElementById('news').innerHTML=list.map(n=>`<li><a href="${safeHref(n.url)}" target="_blank" rel="noopener">${esc(LANG==='orig'?n.title:(n._shown||n.title))}</a> <span class="small">[${esc(tr(n.cat))} · ${esc(n.domain||'')} ${esc(n.country||'')}]</span> <span style="color:${n.credibility==='corroborada'?'#00ff88':n.credibility==='fonte conhecida'?'#00e5ff':'#ffb300'};font-size:12px">● ${esc(tr(n.credibility||''))}${n.corroboration?` (${n.corroboration} ${n.corroboration===1?L('fonte relacionada','related source'):L('fontes relacionadas','related sources')})`:''}</span></li>`).join('')||'<li>'+L('Sem manchetes para este filtro.','No headlines for this filter.')+'</li>';
+ document.getElementById('news').innerHTML=list.map(n=>{
+  const reports=n.related_reports||[];
+  const related=reports.length?'<details><summary class="small">'+esc(L('Ver títulos relacionados (não verificados)','View related headlines (unverified)'))+'</summary><ul>'+reports.map(r=>'<li><a href="'+safeHref(r.url)+'" target="_blank" rel="noopener">'+esc(r.title)+'</a> <span class="small">['+esc(r.publisher||r.domain||'')+' · '+esc(r.relation==='same_title'?L('mesmo título, possível republicação','same title, possible republication'):L('título semelhante','similar headline'))+(r.agency_attribution?' · '+esc(L('atribuição: ','attribution: ')+r.agency_attribution):'')+']</span></li>').join('')+'</ul></details>':'';
+  return `<li><a href="${safeHref(n.url)}" target="_blank" rel="noopener">${esc(LANG==='orig'?n.title:(n._shown||n.title))}</a> <span class="small">[${esc(tr(n.cat))} · ${esc(n.publisher||n.domain||'')} ${esc(n.country||'')}]</span> <span style="color:${n.trusted?'#00e5ff':'#ffb300'};font-size:12px">● ${esc(tr(n.credibility||''))}${n.corroboration?` (${esc(n.corroboration)} ${n.corroboration===1?L('editor relacionado','related publisher'):L('editores relacionados','related publishers')})`:''} · ${L('não verificada','unverified')}</span>${related}</li>`;
+ }).join('')||'<li>'+L('Sem manchetes para este filtro.','No headlines for this filter.')+'</li>';
  if(!skipTr&&LANG!=='orig')translateTitles(list);
 }
 function exportReport(){
@@ -1118,10 +1122,17 @@ function exportReport(){
 }
 function renderContext(d){
  const ai=d.intelligence||{};
- document.getElementById('ai-label').textContent=L('Análise local experimental','Experimental local analysis');
- document.getElementById('ai-report').textContent=(ai.status==='unavailable'?L('Modelo indisponível. ','Model unavailable. '):'')+
- (ai.summary?(L('Alegações reportadas, não verificadas. ','Reported claims, not verified. ')+(ai.created||'')+' — '+ai.summary):L('IA local não configurada ou ainda sem resultado.','Local AI not configured or no result yet.'));
- document.getElementById('ai-evidence').innerHTML=(ai.headlines||[]).map(n=>'<li>'+esc(n.id)+' — '+esc(n.title)+' ['+esc(n.domain)+']</li>').join('');
+ const items=ai.evidence_key?(ai.headlines||[]):[];
+ document.getElementById('ai-label').textContent=L('Evidência e análise local','Evidence and local analysis');
+ const status=ai.status==='unavailable'?L('Modelo indisponível · resumo determinístico. ','Model unavailable · deterministic summary. '):
+  ai.status==='experimental'?L('Síntese experimental de IA. ','Experimental AI synthesis. '):L('Análise determinística, sem IA. ','Deterministic analysis, no AI. ');
+ document.getElementById('ai-report').textContent=ai.evidence_key?status+L('Alegações reportadas, não verificadas. ','Reported claims, not verified. ')+(ai.created||'')+' — '+(ai.summary||''):
+  L('A aguardar evidência atualizada.','Waiting for updated evidence.');
+ const refs=entries=>(entries||[]).map(entry=>'<li>'+esc(entry.text)+' '+(entry.refs||[]).map(id=>{
+  const n=items.find(r=>r.id===id);return n?'<a href="'+safeHref(n.url)+'" target="_blank" rel="noopener">['+esc(id)+']</a>':'';
+ }).join(' ')+'</li>').join('');
+ const analysis=ai.status==='experimental'&&ai.evidence_key?'<li><b>'+L('Alegações reportadas','Reported claims')+'</b><ul>'+refs(ai.claims)+'</ul></li><li><b>'+L('Incertezas','Uncertainties')+'</b><ul>'+refs(ai.uncertainties)+'</ul></li>':'';
+ document.getElementById('ai-evidence').innerHTML=analysis+items.map(n=>'<li>['+esc(n.id)+'] — <a href="'+safeHref(n.url)+'" target="_blank" rel="noopener">'+esc(n.title)+'</a> ['+esc(n.domain)+']</li>').join('');
  document.getElementById('context-label').textContent=L('Contexto socioeconómico (dados anuais)','Socioeconomic context (annual data)');
  document.getElementById('context-data').innerHTML=Object.values(d.socioeconomic||{}).flatMap(g=>(g.rows||[]).map(r=>'<li><a href="'+safeHref(r.url)+'" target="_blank" rel="noopener">'+esc(r.name)+'</a> · '+esc(r.region)+' · '+esc(r.year)+': '+esc(Number(r.value).toLocaleString(LOC()))+' '+esc(r.unit)+(g.status!=='ok'?' · '+L('cache','cached'):'')+'</li>')).join('');
  document.getElementById('export-report').textContent=L('Exportar relatório JSON','Export JSON report');

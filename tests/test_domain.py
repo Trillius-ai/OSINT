@@ -19,16 +19,19 @@ def test_filtro_ator_armado():
 
 def test_credibilidade_corroboracao_e_fonte_conhecida():
     news = [
-        {"title": "Missile attack hits port city overnight", "domain": "reuters.com"},
-        {"title": "Missile attack hits port city, officials say", "domain": "bbc.com"},
-        {"title": "Missile attack on port city reported", "domain": "blog.example"},
-        {"title": "Local bakery wins award", "domain": "publico.pt"},
-        {"title": "Unverified rumour spreads online", "domain": "unknown.example"},
+        {"title": "Missile attack hits port city overnight", "domain": "reuters.com", "url": "https://reuters.com/test-1"},
+        {"title": "Missile attack hits port city, officials say", "domain": "bbc.com", "url": "https://bbc.com/test-2"},
+        {"title": "Missile attack on port city reported", "domain": "blog.example", "url": "https://blog.example/test-3"},
+        {"title": "Local bakery wins award", "domain": "publico.pt", "url": "https://publico.pt/test-4"},
+        {"title": "Unverified rumour spreads online", "domain": "unknown.example", "url": "https://unknown.example/test-5"},
     ]
     out = score_news([dict(n) for n in news])
     assert out[0]["trusted"] is True and out[0]["credibility"] == "fonte conhecida"
     assert out[3]["credibility"] == "fonte conhecida"
-    assert out[4]["credibility"] == "fonte única"
+    assert out[4]["credibility"] == "fonte não catalogada"
+    assert out[0]["corroboration"] >= 1
+    assert out[0]["independent_confirmation"] is None
+    assert out[0]["verification"] == "não verificada"
     assert out[4]["corroboration"] == 0
 
 

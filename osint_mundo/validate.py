@@ -30,7 +30,7 @@ COMPONENT_CAPS = {
 NEWS_CATS = {"Conflito", "Política", "Desastre", "Economia", "Humanitário", "Geral"}
 WAR_ROOTS = {"15", "18", "19", "20"}
 SHIP_KINDS = {"Combustível", "Militar", "Luxo"}
-CREDIBILITY = {"corroborada", "fonte conhecida", "fonte única"}
+CREDIBILITY = {"corroborada", "fonte conhecida", "fonte única", "fonte não catalogada"}
 
 # Idade máxima aceitável por domínio, em segundos. A recolha principal
 # corre de 30 em 30 min (alerta > 75 min), os trajetos de 5 em 5 min e

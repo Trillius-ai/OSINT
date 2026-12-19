@@ -493,14 +493,26 @@ limitada; não assumir aceleração CUDA ou compatibilidade sem validar o hardwa
   até 500 entradas compactas. Não apagar o volume durante o upgrade.
 - `/live` verifica o processo; `/health` mantém o contrato e expõe `data_quality`.
 - Notícias relacionadas não são confirmação independente. A data de publicação
-  desconhecida permanece desconhecida. URLs externos são filtrados.
+  desconhecida permanece desconhecida (GDELT seendate é observação, não publicação).
+  URLs externos são filtrados. A lista mantém um título por cópias exatas, mas
+  guarda até oito ligações alternativas; títulos semelhantes agrupam-se por
+  intersecção lexical conservadora (sem encadear temas por uma única manchete).
+  Os grupos são relativos à recolha, não IDs históricos de eventos. O domínio
+  do URL é preferido ao rótulo fornecido pela fonte. Cópias e atribuições
+  explícitas a agências são indícios, não demonstração de independência. O
+  cálculo do índice mantém a fórmula e a contagem de linhas por título.
 - A página inclui exportação JSON, contexto socioeconómico anual do Banco Mundial
   (Portugal, UE, mundo; stock migrante, PIB real e inflação) e análise local
   experimental opcional. O stock migrante não representa fluxos em tempo real.
 - Configurar `MIMIR_OLLAMA_URL` e `MIMIR_OLLAMA_MODEL` no .env para ativar a
   análise. O endpoint deve ser local/privado e acessível pelo contentor; não
-  encaminhar manchetes a serviços públicos. A análise cita IDs de manchetes,
-  mas não verifica factos. Não é necessária para a recolha funcionar.
+  encaminhar manchetes a serviços públicos. A síntese usa resposta JSON estruturada
+  (Ollama /api/generate) e exige referências válidas às manchetes selecionadas
+  (máximo 15). Alegações e incertezas são separadas e as fontes originais
+  têm links. O modelo não verifica factos; referências válidas não garantem
+  exactidão semântica. A síntese anterior é descartada quando muda a evidência;
+  sem modelo, erro ou resposta inválida, há resumo determinístico sem IA.
+  Não é necessária para a recolha funcionar.
 - A cache offline no navegador requer HTTPS ou localhost e não guarda os
   detalhes de deslocações individuais. Os mapas externos continuam offline
   limitados. Não utilizar dados em cache para decisões urgentes.
